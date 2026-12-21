@@ -3,13 +3,15 @@ const router = express.Router();
 
 // importing files 
 
-const { userAuth } = require("../controllers/Auth");
+const { generateOTP } = require("../controllers/GenerateOTP");
+const {VerifyOTP} = require("../controllers/Auth");
 
 // user Routes 
 
 // Auth Route 
 
-router.post("/userAuth", userAuth);
+router.post("/generateOTP", generateOTP );
+router.post("/verify_Otp" , VerifyOTP)
 
 
 module.exports = router;

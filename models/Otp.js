@@ -12,7 +12,7 @@ const otpSchema = new mongoose.Schema({
     },
 
     OTP:{
-        type:Number,
+        type:String,
         required:true,
     },
 

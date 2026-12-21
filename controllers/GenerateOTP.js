@@ -1,3 +1,4 @@
+
 const Otp = require("../models/Otp")
 const otpGenerator = require("otp-generator")
 
@@ -50,4 +51,6 @@ async function generateOTP(req, res) {
     }
 }
 
-module.exports = generateOTP;
+
+
+module.exports = {generateOTP};
