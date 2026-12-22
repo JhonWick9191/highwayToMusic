@@ -1,13 +1,18 @@
 const mongoose = require("mongoose");
 
 
-const userScehma = new mongoose.Schema({  
+const userScehma = new mongoose.Schema({ 
+    
+    full_name:{
+        type:String,
+        required:true,
+    },  
 
     mobile_Number:{
         type:String,
-        required:true,
-    },
 
+    },
+    
     email:{
         type:String,        
     },
@@ -32,6 +37,11 @@ const userScehma = new mongoose.Schema({
         enum:["active", "blocked"],
         default:"active"
     },
+
+    isNewUSer:{
+        type:Boolean,
+        default:false,
+    }
 },
 
 {
@@ -41,4 +51,4 @@ const userScehma = new mongoose.Schema({
 )
 
 
-module.exports = userScehma;
+module.exports = mongoose.model("userschema",userScehma  );

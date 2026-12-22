@@ -23,9 +23,6 @@ async function generateOTP(req, res) {
         }
         )
 
-
-
-
         // make entry in our otp db 
 
         await Otp.create({
@@ -40,9 +37,6 @@ async function generateOTP(req, res) {
             success: true,
             message: "Otp Has been Send Successfully"
         })
-
-
-
 
     } catch (error) {
 

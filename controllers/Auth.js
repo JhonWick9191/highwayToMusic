@@ -1,81 +1,252 @@
-// const user_Model = require("../models/User")
+const user_Model = require("../models/User")
+const jwt = require("jsonwebtoken");
 // const generateOTP = require("../controllers/GenerateOTP");
 const otpModel = require("../models/Otp")
 // user signup 
 
-async function VerifyOTP(req ,res){
-    try{
 
-        const{mobile_Number , OTP} = req.body;
 
-        if(!mobile_Number || !OTP){
+
+async function VerifyOTP(req, res) {
+    try {
+        const { mobile_Number, OTP } = req.body;
+
+        // 1. Validate request body
+        if (!mobile_Number || !OTP) {
             return res.status(400).json({
-                success:false,
-                message:"Please Enter Your Contact Number and OTP "
-            })
+                success: false,
+                message: "Please enter your contact number and OTP"
+            });
         }
 
-        // else verify OTP 
-        const getRecentOTP = await otpModel.findOne({
-            mobile_Number:mobile_Number,            
-        }).sort({createdAt : -1})
+        // 2. Find the latest OTP for this mobile number
+        const getRecentOTP = await otpModel
+            .findOne({ mobile_Number })
+            .sort({ createdAt: -1 });
 
-        console.log(getRecentOTP.OTP)
-        console.log(typeof getRecentOTP.OTP)
-
-        if(!getRecentOTP){
+        if (!getRecentOTP) {
             return res.status(404).json({
-                success:false,
-                message:"Not geting an OTP"
-            })
+                success: false,
+                message: "OTP not found. Please generate a new OTP."
+            });
         }
-        if(getRecentOTP.OTP !== OTP){
-            return res.status(404).json({
-                success:false,
-                message:"OTP not match"
-            })
+
+        // 3. Verify OTP
+        if (String(getRecentOTP.OTP) !== String(OTP)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid OTP"
+            });
         }
+
+        // 4. Check whether user already exists
+        const checkExistingUser = await user_Model.findOne({
+            mobile_Number
+        });
+
+        // 5. Cookie options
+        const cookieOptions = {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 5 * 60 * 60 * 1000
+        };
+
+        // 6. Existing user - Login
+        if (checkExistingUser) {
+
+            const payload = {
+                email: checkExistingUser.email,
+                id: checkExistingUser._id,
+                role: checkExistingUser.role
+            };
+
+            const generateToken = jwt.sign(
+                payload,
+                process.env.JWT_SECRET,
+                { expiresIn: "5h" }
+            );
+
+            // Set login cookie
+            res.cookie("token", generateToken, cookieOptions);
+
+            // Delete OTP after successful verification
+            await otpModel.deleteMany({ mobile_Number });
+
+            return res.status(200).json({
+                success: true,
+                isNewUser: false,
+                message: "Login Successfully",
+                data: checkExistingUser
+            });
+        }
+
+        // 7. New user - Generate temporary signup token
+        const signupPayload = {
+            mobile_Number,
+            purpose: "signup"
+        };
+
+        const signupToken = jwt.sign(
+            signupPayload,
+            process.env.JWT_SECRET,
+            { expiresIn: "10m" }
+        );
+
+        // Set temporary signup cookie
+        res.cookie("signupToken", signupToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 10 * 60 * 1000
+        });
+
+        // Delete OTP after successful verification
+        await otpModel.deleteMany({ mobile_Number });
 
         return res.status(200).json({
-            success:true,
-            message:"OTP has been verified successfully "
-        })
+            success: true,
+            isNewUser: true,
+            message: "OTP verified successfully. Please create your account."
+        });
 
-    }catch(error){
-        console.log("There are some error occur in verify otp function")
-        console.log(error)
+    } catch (error) {
+        console.log("Error in VerifyOTP function:", error);
 
+        return res.status(500).json({
+            success: false,
+            message: "Internal Server Error"
+        });
     }
 }
 
-// async function userAuth(req, res) {
-
-//     try {
-//         // for verification of the OTP 
-
-//         const {mobile_Number , OTP} = req.body
-
-//         // get user mobile no
-//         // check user is present or not 
-
-//         //OTP sends to the users 
-//         await generateOTP(req, res);
-//         // 2 -verify OTP
-
-//         // 2.1 - get otp from DB 
-//         // 2.2 - match the otp 
-//         // 2.3 - if otp is expire or did not match then return error else move to  3 
-        
-//         // 3 - Generate the JWT tokens and cookies 
-//         // 4 - after generate the cookies make it entry in Data base 
 
 
-    
-    
-//     }
-//     catch (error) {
-//         console.log(error);
-//     }
-// }
+async function signUpUser(req, res) {
+    try {
+        // 1. Get details from frontend
+        const { full_name, email } = req.body;
 
-module.exports = {VerifyOTP};
+        if (!full_name || !email) {
+            return res.status(400).json({
+                success: false,
+                message: "Please enter your full name and email"
+            });
+        }
+
+        // 2. Get temporary signup token from cookies
+        const signupToken = req.cookies.signupToken;
+
+        if (!signupToken) {
+            return res.status(401).json({
+                success: false,
+                message: "Please verify your mobile number first"
+            });
+        }
+
+        // 3. Verify signup token
+        let decoded;
+
+        try {
+            decoded = jwt.verify(
+                signupToken,
+                process.env.JWT_SECRET
+            );
+        } catch (error) {
+            return res.status(401).json({
+                success: false,
+                message: "Signup session expired. Please verify OTP again."
+            });
+        }
+
+        // 4. Check token purpose
+        if (decoded.purpose !== "signup" || !decoded.mobile_Number) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid signup session"
+            });
+        }
+
+        // 5. Get verified mobile number from token
+        const mobile_Number = decoded.mobile_Number;
+
+        // 6. Normalize email
+        const normalizedEmail = email.trim().toLowerCase();
+
+        // 7. Check existing user by mobile number or email
+        const checkExistingUser = await user_Model.findOne({
+            $or: [
+                { mobile_Number },
+                { email: normalizedEmail }
+            ]
+        });
+
+        if (checkExistingUser) {
+            return res.status(409).json({
+                success: false,
+                message: "User already exists with this mobile number or email"
+            });
+        }
+
+        // 8. Create new user
+        const createNewUser = await user_Model.create({
+            full_name: full_name.trim(),
+            email: normalizedEmail,
+            mobile_Number,
+            isPhoneVerified: true,
+            role: "user",
+            status: "active"
+        });
+
+        // 9. Generate actual login JWT
+        const payload = {
+            email: createNewUser.email,
+            id: createNewUser._id,
+            role: createNewUser.role
+        };
+
+        const generateToken = jwt.sign(
+            payload,
+            process.env.JWT_SECRET,
+            { expiresIn: "5h" }
+        );
+
+        // 10. Cookie options
+        const cookieOptions = {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 5 * 60 * 60 * 1000
+        };
+
+        // 11. Remove temporary signup cookie
+        res.clearCookie("signupToken", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax"
+        });
+
+        // 12. Set actual login cookie
+        res.cookie("token", generateToken, cookieOptions);
+
+        // 13. Send response
+        return res.status(201).json({
+            success: true,
+            message: "Registration Successfully",
+            data: createNewUser
+        });
+
+    } catch (error) {
+        console.log("Error in signUpUser function:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal Server Error"
+        });
+    }
+}
+
+
+
+
+module.exports = { VerifyOTP  , signUpUser};
