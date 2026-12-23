@@ -5,7 +5,7 @@ const auth = require("../middlewares/auth")
 // importing files 
 
 const { generateOTP } = require("../controllers/GenerateOTP");
-const {VerifyOTP ,signUpUser , getUserProfile } = require("../controllers/Auth");
+const {VerifyOTP ,signUpUser , getUserProfile , updateUserProfile } = require("../controllers/Auth");
 
 // user Routes 
 
@@ -18,6 +18,7 @@ router.post("/userSignup", signUpUser)
 // Profile route 
 
 router.get("/userPorfile", auth , getUserProfile)
+router.patch("/updateProfile" , auth , updateUserProfile  )
 
 
 module.exports = router;

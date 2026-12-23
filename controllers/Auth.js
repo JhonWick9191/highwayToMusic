@@ -125,7 +125,7 @@ async function VerifyOTP(req, res) {
 async function signUpUser(req, res) {
     try {
         // 1. Get details from frontend
-        const { full_name, email , instrumentIplay , address , user_id} = req.body;
+        const { full_name, email, instrumentIplay, address } = req.body;
 
         if (!full_name || !email) {
             return res.status(400).json({
@@ -190,7 +190,7 @@ async function signUpUser(req, res) {
 
         // 8. Create new user
         const createNewUser = await user_Model.create({
-            user_id:`User${Date.now()}`,
+            user_id: `User${Date.now()}`,
             full_name: full_name.trim(),
             email: normalizedEmail,
             mobile_Number,
@@ -204,6 +204,7 @@ async function signUpUser(req, res) {
 
         // 9. Generate actual login JWT
         const payload = {
+            user_id: createNewUser.user_id,
             email: createNewUser.email,
             id: createNewUser._id,
             role: createNewUser.role
@@ -255,43 +256,71 @@ async function signUpUser(req, res) {
 
 // get profile 
 
-async function getUserProfile(req ,res){
-    try{
+async function getUserProfile(req, res) {
+    try {
 
         const user_id = req.user.id;
 
         console.log(user_id)
 
-        const user  = await user_Model.findById(user_id);
+        const user = await user_Model.findById(user_id);
 
-        if(!user){
+        if (!user) {
             return res.status(404).json({
-                sucess:false,
-                message:"User Does't Found "
+                sucess: false,
+                message: "User Does't Found "
             })
         }
 
         return res.status(200).json({
-            sucess:false,
-            message:"Here is Your Profile",
+            sucess: false,
+            message: "Here is Your Profile",
             user
         })
 
-    }catch(error){
+    } catch (error) {
         console.log("Getting error while get user profile ")
         console.log(error)
         res.status(500).json({
-            sucess:false,
-            messgae:"Internal Server Error "
+            sucess: false,
+            messgae: "Internal Server Error "
         })
     }
 }
 
-async function editProfile(req ,res){
+async function updateUserProfile(req, res) {
+
+    try{
+    const user_id = req.user.id;
+    const { full_name, email, instrumentIplay, address, mobile_number } = req.body
+    console.log(user_id)
+    const updateUserProfile = await user_Model.findByIdAndUpdate(
+        user_id,
+        {
+            full_name,
+            email,
+            instrumentIplay,
+            address
+        }
+    )
+    console.log(updateUserProfile)
+    return res.status(202).json({
+
+        success:true,
+        message:"Your Profile has been updated Successfully "
+
+
+    })
+}catch(error){
+    console.log("Getting error while ")
+    console.log(error);
+
+
+}
 
 }
 
 
 
 
-module.exports = { VerifyOTP  , signUpUser , getUserProfile};
+module.exports = { VerifyOTP, signUpUser, getUserProfile , updateUserProfile };
