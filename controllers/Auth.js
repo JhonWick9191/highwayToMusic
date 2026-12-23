@@ -2,6 +2,7 @@ const user_Model = require("../models/User")
 const jwt = require("jsonwebtoken");
 // const generateOTP = require("../controllers/GenerateOTP");
 const otpModel = require("../models/Otp")
+const {globalCreateOtp} = require("../controllers/GenerateOTP");
 // user signup 
 
 
@@ -292,8 +293,46 @@ async function updateUserProfile(req, res) {
 
     try{
     const user_id = req.user.id;
-    const { full_name, email, instrumentIplay, address, mobile_number } = req.body
+    const { full_name, email, instrumentIplay, address, mobile_Number } = req.body
     console.log(user_id)
+
+    // check esiting email 
+
+    const existingEmail = await user_Model.exists({
+        email:email,
+        
+    })
+    if(existingEmail){
+        return res.status(409).json({
+            success:false,
+            message:"Thia email already exist please use another one "
+        })
+    }
+
+    // is user need to change the mobile number 
+    if(mobile_Number !== user_id.mobile_Number){
+
+        const checkExistingMobNumber = await user_Model.exists({
+            mobile_Number,
+        })
+
+        if(checkExistingMobNumber){
+
+            return res.status(409).json({
+                sucess:false,
+                message:"User Phone number Already exist "
+            })
+
+        }
+
+        globalCreateOtp();
+
+        return res.status(200).json({
+            success:true,
+            message:"OTP need to change the mobile number"
+        })
+
+    }
     const updateUserProfile = await user_Model.findByIdAndUpdate(
         user_id,
         {
@@ -319,6 +358,21 @@ async function updateUserProfile(req, res) {
 }
 
 }
+
+// async function deleteuser(req , res){
+//     try{
+
+//         const user_id = req.user.id;
+
+
+
+
+
+//     }catch(error){
+//         console.log(error)
+//         console.log("Getting error while deleting an user ")
+//     }
+// }
 
 
 

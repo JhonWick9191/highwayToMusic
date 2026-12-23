@@ -2,6 +2,31 @@
 const Otp = require("../models/Otp")
 const otpGenerator = require("otp-generator")
 
+
+//create otp for user as a function 
+
+async function globalCreateOtp(mobile_Number) {
+
+    const uniqueOTP = otpGenerator.generate(5, {
+        upperCaseAlphabets: false,
+        lowerCaseAlphabets: false,
+        specialChars: false
+    });
+
+    await Otp.create({
+        mobile_Number,
+        OTP: uniqueOTP
+    });
+
+    console.log(uniqueOTP);
+
+    return uniqueOTP;
+
+
+}
+
+
+// generate otp for login and signup 
 async function generateOTP(req, res) {
     try {
 
@@ -15,28 +40,16 @@ async function generateOTP(req, res) {
         }
 
         // else generate the otp
+        await globalCreateOtp(mobile_Number);
 
-        const uniqueOTP = otpGenerator.generate(5, {
-            upperCaseAlphabets: false,
-            lowerCaseAlphabets: false,
-            specialChars: false
-        }
-        )
-
-        // make entry in our otp db 
-
-        await Otp.create({
-            mobile_Number,
-            OTP: uniqueOTP
-        })
-
-        console.log(uniqueOTP)
-        console.log(typeof (uniqueOTP))
-
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
-            message: "Otp Has been Send Successfully"
-        })
+            message: "OTP Has Been Generated Successfully"
+        });
+
+
+
+      
 
     } catch (error) {
 
@@ -47,4 +60,4 @@ async function generateOTP(req, res) {
 
 
 
-module.exports = {generateOTP};
+module.exports = { globalCreateOtp , generateOTP  }; 
