@@ -125,7 +125,7 @@ async function VerifyOTP(req, res) {
 async function signUpUser(req, res) {
     try {
         // 1. Get details from frontend
-        const { full_name, email } = req.body;
+        const { full_name, email , instrumentIplay , address , user_id} = req.body;
 
         if (!full_name || !email) {
             return res.status(400).json({
@@ -190,12 +190,16 @@ async function signUpUser(req, res) {
 
         // 8. Create new user
         const createNewUser = await user_Model.create({
+            user_id:`User${Date.now()}`,
             full_name: full_name.trim(),
             email: normalizedEmail,
             mobile_Number,
+            instrumentIplay,
+            address,
             isPhoneVerified: true,
             role: "user",
             status: "active"
+
         });
 
         // 9. Generate actual login JWT
@@ -247,6 +251,47 @@ async function signUpUser(req, res) {
 }
 
 
+//Profile for user 
+
+// get profile 
+
+async function getUserProfile(req ,res){
+    try{
+
+        const user_id = req.user.id;
+
+        console.log(user_id)
+
+        const user  = await user_Model.findById(user_id);
+
+        if(!user){
+            return res.status(404).json({
+                sucess:false,
+                message:"User Does't Found "
+            })
+        }
+
+        return res.status(200).json({
+            sucess:false,
+            message:"Here is Your Profile",
+            user
+        })
+
+    }catch(error){
+        console.log("Getting error while get user profile ")
+        console.log(error)
+        res.status(500).json({
+            sucess:false,
+            messgae:"Internal Server Error "
+        })
+    }
+}
+
+async function editProfile(req ,res){
+
+}
 
 
-module.exports = { VerifyOTP  , signUpUser};
+
+
+module.exports = { VerifyOTP  , signUpUser , getUserProfile};
